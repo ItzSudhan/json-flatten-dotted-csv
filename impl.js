@@ -2,9 +2,20 @@
 // Reads /input/<id>.in, writes /output/<id>.out (or the MAKEFUN_* dirs).
 
 // The run is a few milliseconds of work: compiling it with TurboFan costs more
-// than it saves, and the young generation is let grow at once (JSON.parse
-// makes many objects).
-require('v8').setFlagsFromString('--no-opt --semi-space-growth-factor=8');
+// than it saves, the young generation is let grow at once (JSON.parse makes
+// many objects) and the GC runs on this thread. The flags are set through the
+// v8 binding, which costs far less to reach than require('v8') (with
+// require('v8') in its place if the binding is ever missing).
+{
+  const flags = '--no-opt --semi-space-growth-factor=8 --single-threaded-gc';
+  process.noDeprecation = true;
+  let v8 = null;
+  try {
+    v8 = process.binding('v8');
+  } catch (e) {}
+  if (v8 === null || typeof v8.setFlagsFromString !== 'function') v8 = require('v8');
+  v8.setFlagsFromString(flags);
+}
 const fs = require('fs');
 
 const inDir = process.env.MAKEFUN_INPUT_DIR || '/input';
